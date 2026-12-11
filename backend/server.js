@@ -1,6 +1,9 @@
+
 require('dotenv').config();
+
 const http = require('http');
 const { Server } = require('socket.io');
+
 const app = require('./src/app');
 const { connectDB } = require('./src/config/db');
 const { runSeed } = require('./src/seeds/seed');
@@ -8,37 +11,61 @@ const { runSeed } = require('./src/seeds/seed');
 const PORT = process.env.PORT || 5000;
 
 async function startServer() {
-  const dbInfo = await connectDB();
+  try {
+    // Connect to MongoDB before starting the server
+    const dbInfo = await connectDB();
 
-  // Auto-seed when using in-memory fallback or empty database
-  if (dbInfo.mode === 'memory') {
-    await runSeed({ closeAfter: false });
-  }
+    // Seed only when using the in-memory database
+    if (dbInfo.mode === 'memory') {
+      console.log('[Seed] Running seed data...');
+      await runSeed({ closeAfter: false });
+    }
 
-  const server = http.createServer(app);
+    // Create HTTP server
+    const server = http.createServer(app);
 
-  const io = new Server(server, {
-    cors: {
-      origin: process.env.CLIENT_URL || 'http://localhost:5173',
-      methods: ['GET', 'POST', 'PUT', 'DELETE'],
-      credentials: true,
-    },
-  });
-
-  app.set('io', io);
-
-  io.on('connection', (socket) => {
-    socket.on('join_room', (roomId) => {
-      if (roomId) socket.join(roomId);
+    // Configure Socket.IO
+    const io = new Server(server, {
+      cors: {
+        origin: process.env.CLIENT_URL || 'http://localhost:5173',
+        methods: ['GET', 'POST', 'PUT', 'DELETE'],
+        credentials: true,
+      },
     });
-  });
 
-  server.listen(PORT, () => {
-    console.log(`[Server] GIFTVERSE AI backend running on http://localhost:${PORT}`);
-  });
+    // Make Socket.IO available in Express routes
+    app.set('io', io);
+
+    // Socket.IO connection
+    io.on('connection', (socket) => {
+      console.log(`[Socket.IO] Connected: ${socket.id}`);
+
+      socket.on('join_room', (roomId) => {
+        if (roomId) {
+          socket.join(roomId);
+          console.log(`[Socket.IO] ${socket.id} joined room: ${roomId}`);
+        }
+      });
+
+      socket.on('disconnect', () => {
+        console.log(`[Socket.IO] Disconnected: ${socket.id}`);
+      });
+    });
+
+    // Start backend
+    server.listen(PORT, () => {
+      console.log('======================================');
+      console.log('       GIFTVERSE AI BACKEND');
+      console.log('======================================');
+      console.log(`[Server] Running on port ${PORT}`);
+      console.log(`[Database] Mode: ${dbInfo.mode}`);
+      console.log('======================================');
+    });
+
+  } catch (err) {
+    console.error('[Server] Fatal startup error:', err.message);
+    process.exit(1);
+  }
 }
 
-startServer().catch((err) => {
-  console.error('[Server] Fatal startup error:', err);
-  process.exit(1);
-});
+startServer();

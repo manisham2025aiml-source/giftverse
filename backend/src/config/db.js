@@ -1,50 +1,88 @@
+
+const dns = require('node:dns');
+
+// Use the working DNS server configured for your current network.
+// Configure DNS_SERVER in .env.
+if (process.env.DNS_SERVER) {
+  dns.setServers([process.env.DNS_SERVER]);
+  console.log('[DNS] Custom DNS resolver configured.');
+}
+
 const mongoose = require('mongoose');
 const path = require('path');
 
 let memoryServer = null;
 
-/**
- * Connect to MongoDB using MONGO_URI.
- * Falls back to mongodb-memory-server in development if USE_MEMORY_DB_FALLBACK=true
- * and no external MongoDB instance is reachable.
- */
 async function connectDB() {
-  const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/giftverse_ai';
-  const allowFallback = process.env.USE_MEMORY_DB_FALLBACK !== 'false';
+  const mongoUri = process.env.MONGO_URI;
+  const allowFallback =
+    process.env.USE_MEMORY_DB_FALLBACK === 'true';
+
+  if (!mongoUri) {
+    throw new Error('MONGO_URI is missing from the .env file.');
+  }
 
   try {
     await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 2500,
+      serverSelectionTimeoutMS: 15000,
     });
-    console.log(`[DB] Connected to MongoDB at ${mongoUri}`);
-    return { mode: 'external', uri: mongoUri };
+
+    console.log('[DB] MongoDB Atlas connected successfully.');
+
+    return { mode: 'external' };
+
   } catch (err) {
+    console.error('[DB] MongoDB connection failed:', err.message);
+
     if (!allowFallback) {
-      console.error('[DB] Failed to connect to MongoDB:', err.message);
       throw err;
     }
 
-    console.warn(`[DB] External MongoDB unreachable (${err.message}). Starting in-memory MongoDB fallback...`);
-    const { MongoMemoryServer } = require('mongodb-memory-server');
-    const downloadDir = path.join(__dirname, '../../.mongodb-binaries');
-    memoryServer = await MongoMemoryServer.create({
-      binary: {
-        downloadDir,
-      },
-    });
-    const memUri = memoryServer.getUri();
-    await mongoose.connect(memUri);
-    console.log(`[DB] Connected to in-memory MongoDB at ${memUri}`);
-    return { mode: 'memory', uri: memUri };
+    console.warn('[DB] Starting in-memory MongoDB fallback...');
+
+    try {
+      const { MongoMemoryServer } = require('mongodb-memory-server');
+
+      const downloadDir = path.join(
+        __dirname,
+        '../../../.mongodb-binaries'
+      );
+
+      memoryServer = await MongoMemoryServer.create({
+        binary: { downloadDir },
+      });
+
+      const memoryUri = memoryServer.getUri();
+
+      await mongoose.connect(memoryUri);
+
+      console.log('[DB] In-memory MongoDB connected successfully.');
+
+      return { mode: 'memory' };
+
+    } catch (memoryError) {
+      console.error(
+        '[DB] In-memory MongoDB startup failed:',
+        memoryError.message
+      );
+
+      throw memoryError;
+    }
   }
 }
 
 async function disconnectDB() {
   await mongoose.disconnect();
+
   if (memoryServer) {
     await memoryServer.stop();
     memoryServer = null;
   }
+
+  console.log('[DB] MongoDB disconnected.');
 }
 
-module.exports = { connectDB, disconnectDB };
+module.exports = {
+  connectDB,
+  disconnectDB,
+};
