@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+uploads/*
+!uploads/.gitkeep
+.mongodb-binaries/
+__pycache__/
+*.pyc
+.venv/

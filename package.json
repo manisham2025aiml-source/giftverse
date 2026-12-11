@@ -1,0 +1,12 @@
+{
+  "name": "giftverse-ai",
+  "version": "1.0.0",
+  "description": "GIFTVERSE AI - AI-Powered Sustainable Corporate Gifting Platform with GIFT CONNECT",
+  "private": true,
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "seed": "npm --prefix backend run seed",
+    "build:frontend": "npm --prefix frontend run build"
+  }
+}
