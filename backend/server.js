@@ -27,7 +27,7 @@ async function startServer() {
     // Configure Socket.IO
     const io = new Server(server, {
       cors: {
-        origin: process.env.CLIENT_URL || 'http://localhost:5173',
+        origin: process.env.CLIENT_URL || 'https://giftverse-frontend.vercel.app',
         methods: ['GET', 'POST', 'PUT', 'DELETE'],
         credentials: true,
       },
